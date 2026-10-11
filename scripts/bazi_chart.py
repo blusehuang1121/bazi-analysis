@@ -139,13 +139,28 @@ def print_pillars(chart):
     print('| 藏干 | ' + ' | '.join('、'.join(h) for h in hidden) + ' |')
     print('| 藏干十神 | ' + ' | '.join('/'.join(ss(g) for g in h) for h in hidden) + ' |\n')
 
-    count = {wx: 0 for wx in '木火土金水'}
-    for c in ''.join(chart.pillars):
-        count[core.WX_MAP[c]] += 1
-    print('## 五行分布（明字统计）')
-    for wx, c in count.items():
-        print(f"- {wx}：{c} {'●' * c if c else '○'}")
+    w = core.QI_WEIGHTS
+    print(f"## 五行与根气（透干 {w['透干']} / 本气 {w['本气']} / 中气 {w['中气']} / 余气 {w['余气']}）\n")
+    print('> 根气分 = 透干与各层藏干的加权和（日干不计入），★ 为月令藏干；权重为启发式设定，**不是旺衰结论**。'
+          '明字数只数八个字、不看藏干，仅作参考——**判断"缺不缺"看根气，不看明字数**。')
+    print(f'> {core.CANGGAN_NOTE}\n')
+    print('| 五行 | 十神 | 透干 / 藏干（位置·层级） | 根气分 | 明字数 |')
+    print('|---|---|---|---|---|')
+    for wx, grp, es, score, plain in core.wuxing_roots(chart):
+        where = '、'.join(e.label() for e in es) or '—'
+        print(f'| {wx} | {grp} | {where} | {score:.2f} | {plain} |')
     print()
+
+    dm = core.day_master_support(chart)
+    print(f'## 日主根气（{dm.day_gan}{core.WX_MAP[dm.day_gan]}）\n')
+    ling = '得令' if dm.de_ling else '不得令'
+    print(f'- 月令：{chart.month_gz[1]}，本气{dm.month_main}为日主的{dm.month_group} → **{ling}**')
+    sup = '、'.join(f'{e.label()}({core.group_of(dm.day_gan, e.char)} {e.weight})' for e in dm.support) or '（无）'
+    print(f'- 生扶（比劫 + 印）：{sup}；合计 **{dm.support_score:.2f}**')
+    print(f'- 比劫本气根：{dm.benqi_roots} 处')
+    print(f'- 克泄耗（食伤 + 财 + 官杀）合计：{dm.drain_score:.2f}')
+    print('> 只列根气数据，不判身强身弱 / 从格：由分析层结合月令、透干、合化与做功判断（methodology Step 2）。'
+          '生扶只剩中气、余气，或依赖有流派分歧的藏干时，属临界盘，需写明分支。\n')
 
     rels = core.internal_relations(chart)
     print('## 原局内部作用关系（查表，四柱两两含不相邻）')

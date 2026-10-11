@@ -504,6 +504,68 @@ class TestInput(unittest.TestCase):
             d += timedelta(days=1)
 
 
+# ================= 根气（透干 + 藏干分层）=================
+class TestRootQi(unittest.TestCase):
+    def setUp(self):
+        self.chart = fake_chart('壬申', '辛亥', '戊子', '癸亥', gender='女')
+
+    def test_wuxing_roots_weights(self):
+        rows = {wx: (grp, score, plain) for wx, grp, _, score, plain in core.wuxing_roots(self.chart)}
+        self.assertEqual(rows['木'], ('官杀', 0.8, 0))          # 两亥中气甲：明字 0 但根气不为 0
+        self.assertEqual(rows['火'], ('印', 0.0, 0))
+        self.assertEqual(rows['土'], ('比劫', 0.15, 1))         # 日干不计入根气，只剩申中余气戊
+        self.assertEqual(rows['金'], ('食伤', 1.75, 2))
+        self.assertEqual(rows['水'], ('财', 4.65, 5))
+
+    def test_month_entries_marked(self):
+        es = [e for e in core.qi_entries(self.chart.pillars) if e.in_month]
+        self.assertEqual([(e.char, e.layer) for e in es], [('壬', '本气'), ('甲', '中气')])
+        self.assertTrue(all('★' in e.label() for e in es))
+
+    def test_day_master_support(self):
+        dm = core.day_master_support(self.chart)
+        self.assertFalse(dm.de_ling)
+        self.assertEqual(dm.support_score, 0.15)
+        self.assertEqual(dm.benqi_roots, 0)
+        self.assertEqual(dm.drain_score, 7.2)
+        dm2 = core.day_master_support(fake_chart('甲子', '丙午', '丙戌', '甲午'))   # 丙生午月：得令，两午本气丁
+        self.assertTrue(dm2.de_ling)
+        self.assertEqual(dm2.benqi_roots, 2)
+
+    def test_bijie_score_uses_same_scale(self):
+        self.assertEqual(core.group_score(self.chart, ('比劫',)), 0.15)
+
+
+class TestSpouseHe(unittest.TestCase):
+    """配偶星被流年合：男女同一口径——透干才算被合（B/A/S），只藏本气时为 C 级暗合。"""
+    def codes(self, chart, gan, zhi='卯', yun=('丁', '巳')):
+        return {s.code: s.level for s in core.detect_key_signals(chart, gan, zhi, *yun)}
+
+    def test_male_tou_cai(self):
+        c = self.codes(fake_chart('甲子', '戊辰', '甲寅', '丙寅'), '癸')      # 戊财透月干，癸合戊
+        self.assertEqual(c.get('CAI_HE'), 'B')
+        self.assertNotIn('SPOUSE_HIDDEN_HE', c)
+
+    def test_male_hidden_cai_is_c(self):
+        c = self.codes(fake_chart('甲子', '丙寅', '甲戌', '丙寅'), '癸')      # 戊只藏戌本气
+        self.assertNotIn('CAI_HE', c)
+        self.assertEqual(c.get('SPOUSE_HIDDEN_HE'), 'C')
+
+    def test_female_hidden_guansha_is_c(self):
+        c = self.codes(fake_chart('甲子', '丙寅', '甲申', '丙寅', gender='女'), '乙')   # 庚只藏申本气
+        self.assertNotIn('FUXING_HE', c)
+        self.assertEqual(c.get('SPOUSE_HIDDEN_HE'), 'C')
+
+    def test_female_tou_guansha(self):
+        c = self.codes(fake_chart('甲子', '庚午', '甲寅', '丙寅', gender='女'), '乙')   # 庚透月干
+        self.assertEqual(c.get('FUXING_HE'), 'A')
+        self.assertNotIn('SPOUSE_HIDDEN_HE', c)
+
+    def test_yuqi_not_counted(self):
+        c = self.codes(fake_chart('甲子', '丙寅', '甲寅', '丙寅'), '癸')      # 寅中余气戊，不报暗合
+        self.assertNotIn('SPOUSE_HIDDEN_HE', c)
+
+
 # ================= 命令行冒烟 =================
 class TestCli(unittest.TestCase):
     def run_cli(self, *args):
@@ -519,7 +581,8 @@ class TestCli(unittest.TestCase):
         cur = chart.dayun_at(datetime(2026, 9, 16))
         pillars = f'| 干支 | {chart.year_gz} | {chart.month_gz} | **{chart.day_gz}** | {chart.time_gz} |'
         for key in (pillars, f'当前大运：**{cur.gz}**', '当前流年：**丙午**', '节气月表', '流年作用关系完整表',
-                    '交运)★', '🔥 S 级年份汇总', '✨ P 级年份汇总'):
+                    '交运)★', '🔥 S 级年份汇总', '✨ P 级年份汇总', '## 五行与根气', '## 日主根气',
+                    '不是旺衰结论'):
             self.assertIn(key, p.stdout)
 
     def test_errors_exit_nonzero(self):

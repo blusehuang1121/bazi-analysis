@@ -28,7 +28,7 @@ try:
 except ImportError as exc:  # 不自动安装：依赖版本需锁定
     raise ImportError('缺少依赖 lunar_python（已验证版本 1.4.8）。请先运行：pip install -r requirements.txt') from exc
 
-RULES_VERSION = '2026.09-r2'
+RULES_VERSION = '2026.10-r3'
 VERIFIED_LUNAR_PYTHON = '1.4.8'
 BEIJING_TZ = timezone(timedelta(hours=8))
 
@@ -64,6 +64,12 @@ ZHI_CANGGAN = {
     '未': ['己', '丁', '乙'], '申': ['庚', '壬', '戊'], '酉': ['辛'],
     '戌': ['戊', '辛', '丁'], '亥': ['壬', '甲'],
 }
+CANGGAN_NOTE = ('藏干表按本气/中气/余气排列：子癸；丑己癸辛；寅甲丙戊；卯乙；辰戊乙癸；巳丙庚戊；午丁己；未己丁乙；'
+                '申庚壬戊；酉辛；戌戊辛丁；亥壬甲。流派分歧（如亥是否藏戊、午是否藏己）会改变根气，临界盘需人工复核')
+
+# 根气权重：透干 / 藏干本气 / 中气 / 余气。作者设定的启发式权重，未经统计标定；全部力量判断共用这一把尺
+QI_LAYERS = ('本气', '中气', '余气')
+QI_WEIGHTS = {'透干': 1.0, '本气': 0.75, '中气': 0.4, '余气': 0.15}
 
 SST_TABLE = {
     '甲': {'甲': '比肩', '乙': '劫财', '丙': '食神', '丁': '伤官', '戊': '偏财', '己': '正财', '庚': '七杀', '辛': '正官', '壬': '偏印', '癸': '正印'},
@@ -428,6 +434,90 @@ def nominal_age(birth_std: datetime, when: datetime) -> int:
     return solar_of(when).getLunar().getYear() - solar_of(birth_std).getLunar().getYear() + 1
 
 
+# ============ 根气（透干 + 藏干分层）============
+SS_GROUP = {'比肩': '比劫', '劫财': '比劫', '食神': '食伤', '伤官': '食伤', '偏财': '财', '正财': '财',
+            '七杀': '官杀', '正官': '官杀', '偏印': '印', '正印': '印'}
+WX_ORDER = '木火土金水'
+
+
+@dataclass(frozen=True)
+class QiEntry:
+    pos: str        # 年柱/月柱/日柱/时柱
+    char: str       # 天干字（透干或藏干）
+    layer: str      # 透干/本气/中气/余气
+    weight: float
+
+    @property
+    def in_month(self) -> bool:
+        return self.pos == '月柱' and self.layer != '透干'
+
+    def label(self) -> str:
+        where = self.pos[0] + ('干' if self.layer == '透干' else '支')
+        return f"{where}{'' if self.layer == '透干' else self.layer}{self.char}{'★' if self.in_month else ''}"
+
+
+def qi_entries(pillars: list) -> list:
+    """原局全部透干与藏干（日干除外——日干是日主本身，不算自己的根）。"""
+    out = []
+    for pos, gz in zip(PILLAR_POS, pillars):
+        if pos != '日柱':
+            out.append(QiEntry(pos, gz[0], '透干', QI_WEIGHTS['透干']))
+        for layer, cg in zip(QI_LAYERS, ZHI_CANGGAN[gz[1]]):
+            out.append(QiEntry(pos, cg, layer, QI_WEIGHTS[layer]))
+    return out
+
+
+def group_of(day_gan: str, gan: str) -> str:
+    return SS_GROUP[SST_TABLE[day_gan][gan]]
+
+
+def wuxing_roots(chart: Chart) -> list:
+    """按五行汇总根气：[(五行, 十神组, [QiEntry], 根气分, 明字数)]。根气分是加权和，不是旺衰结论。"""
+    dg = chart.day_gz[0]
+    entries = qi_entries(chart.pillars)
+    plain = ''.join(chart.pillars)
+    rows = []
+    for wx in WX_ORDER:
+        es = [e for e in entries if WX_MAP[e.char] == wx]
+        rep = next(g for g in GAN10 if WX_MAP[g] == wx)
+        rows.append((wx, group_of(dg, rep), es, round(sum(e.weight for e in es), 2),
+                     sum(1 for c in plain if WX_MAP[c] == wx)))
+    return rows
+
+
+def group_score(chart: Chart, groups: tuple) -> float:
+    dg = chart.day_gz[0]
+    return round(sum(e.weight for e in qi_entries(chart.pillars) if group_of(dg, e.char) in groups), 2)
+
+
+@dataclass
+class DayMasterSupport:
+    day_gan: str
+    support: list            # 比劫 + 印的 QiEntry
+    support_score: float
+    drain_score: float       # 食伤 + 财 + 官杀
+    month_main: str          # 月令本气
+    month_group: str         # 月令本气对日主的十神组
+    benqi_roots: int         # 比劫本气根数（含月令）
+
+    @property
+    def de_ling(self) -> bool:
+        return self.month_group in ('比劫', '印')
+
+
+def day_master_support(chart: Chart) -> DayMasterSupport:
+    dg = chart.day_gz[0]
+    entries = qi_entries(chart.pillars)
+    support = [e for e in entries if group_of(dg, e.char) in ('比劫', '印')]
+    month_main = ZHI_CANGGAN[chart.month_gz[1]][0]
+    return DayMasterSupport(
+        day_gan=dg, support=support,
+        support_score=round(sum(e.weight for e in support), 2),
+        drain_score=group_score(chart, ('食伤', '财', '官杀')),
+        month_main=month_main, month_group=group_of(dg, month_main),
+        benqi_roots=sum(1 for e in support if e.layer == '本气' and group_of(dg, e.char) == '比劫'))
+
+
 # ============ 关系查表（结构化）============
 # 类型常量——评分和信号只看类型，展示文字另行生成
 GAN_HE, GAN_KE, GAN_FUYIN = 'GAN_HE', 'GAN_KE', 'GAN_FUYIN'
@@ -654,12 +744,8 @@ def detect_key_signals(chart: Chart, yt_gan: str, yt_zhi: str, yun_gan: str, yun
     he = lambda g1, g2: frozenset((g1, g2)) in _GAN_HE_TABLE
     types = zhi_types
 
-    # 原局比劫总权重（明字 1.0, 本气 0.75, 中气 0.4, 余气 0.15）
-    bijie_score = sum(1.0 for g in (chart.year_gz[0], chart.month_gz[0], chart.time_gz[0]) if ss(g) in bijie_set)
-    for _, _, zhi in yuan_ju:
-        for i, cg in enumerate(ZHI_CANGGAN.get(zhi, [])):
-            if ss(cg) in bijie_set:
-                bijie_score += [0.75, 0.4, 0.15][i]
+    # 原局比劫根气（与根气表同一把尺：透干 1.0 / 本气 0.75 / 中气 0.4 / 余气 0.15）
+    bijie_score = group_score(chart, ('比劫',))
 
     cai_in_yuanju, guansha_in_yuanju = [], []
     for pos, gan, zhi in yuan_ju:
@@ -701,8 +787,8 @@ def detect_key_signals(chart: Chart, yt_gan: str, yt_zhi: str, yun_gan: str, yun
                 add('B', 'BIJIE_ACTIVE', f'比劫透/动(财星有根可承受,{",".join(source)})')
         elif bijie_active:
             add('C', 'BIJIE_NO_CAI', '比劫动(原局无财星,主竞争耗财)')
-        for pos, cai_gan, _ in cai_in_yuanju:
-            if he(yt_gan, cai_gan):
+        for pos, cai_gan, source in cai_in_yuanju:
+            if source == '透干' and he(yt_gan, cai_gan):
                 add('B', 'CAI_HE', f'财星{cai_gan}被流年合({pos})')
                 break
         if yt_shishen in cai_set:
@@ -730,6 +816,14 @@ def detect_key_signals(chart: Chart, yt_gan: str, yt_zhi: str, yun_gan: str, yun
                 break
         if yt_shishen in guansha_set:
             add('C', 'GUANSHA_TOU', '官杀透干(夫星显)')
+
+    # 配偶星只藏于地支本气、被流年天干暗合：男女同一口径，只作 C 级辅助，不进 S/A/B
+    spouse_name, spouse_list = ('妻星', cai_in_yuanju) if is_male else ('夫星', guansha_in_yuanju)
+    if not any(s.code in ('CAI_HE', 'FUXING_HE', 'FUXING_HE_S') for s in signals):
+        for pos, sp_gan, source in spouse_list:
+            if source.endswith('本气') and he(yt_gan, sp_gan):
+                add('C', 'SPOUSE_HIDDEN_HE', f'{spouse_name}{sp_gan}藏{source.split("藏")[0]}本气,被流年{yt_gan}暗合({pos})')
+                break
 
     day_rel = types(yt_zhi, day_zhi)
     if CHONG in day_rel:
