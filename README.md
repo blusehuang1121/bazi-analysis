@@ -1,6 +1,6 @@
-# 玉虚宫式八字分析
+# 八字分析报告
 
-从六份成稿整理出的独立写作流程。历法与干支关系由程序计算，中文正文由模型逐篇撰写，标题、次序、卡片、虚岁与结语由程序排版。可单独出篇，也可合为一份带目录的离线网页与 A4 PDF。
+程序计算历法与干支关系，模型逐篇撰写正文，程序统一排版标题、卡片、虚岁与结语。可单独出篇，也可合为一份带目录的离线网页与 A4 PDF。
 
 | 篇名 | 章节 | 行文重心 |
 | --- | ---: | --- |
@@ -21,7 +21,7 @@ Python 3.10 以上，在仓库根目录运行。示例为虚构输入。
 
 ~~~powershell
 python -m pip install -r requirements.txt
-python -m scripts.yuxu prepare -d "1995-04-16 15:25" -g 女 --as-of 2026-12-17 --only 财运 -o "命主档案/示例一"
+python -m scripts.report prepare -d "1995-04-16 15:25" -g 女 --as-of 2026-12-17 --only 财运 -o "命主档案/示例一"
 ~~~
 
 - 不传 --only 生成六篇的写作请求。可传 --only "事业,财运"。姻缘也接受“婚姻”。
@@ -34,14 +34,14 @@ python -m scripts.yuxu prepare -d "1995-04-16 15:25" -g 女 --as-of 2026-12-17 -
 在当前对话内，模型依每篇请求将完整 JSON 对象写入同批 replies 下的同名文件。_chart 取自该请求，段落键、类型、条数依请求所列。之后运行以下命令。
 
 ~~~powershell
-python -m scripts.yuxu check "命主档案/示例一"
-python -m scripts.yuxu render "命主档案/示例一" --pdf
+python -m scripts.report check "命主档案/示例一"
+python -m scripts.report render "命主档案/示例一" --pdf
 ~~~
 
-如已选择独立模型服务，也可运行 generate 完成撰写、校验与排版。它会向指定的 Chat Completions 地址发送该盘四柱、性别、年龄、查询时间及岁运等信息。仅在允许向该服务传送这些资料时使用。远程服务需 HTTPS，并预先设置环境变量 YUXU_API_KEY。命令不记录密钥，遇到已通过的篇目会跳过。
+如已选择独立模型服务，也可运行 generate 完成撰写、校验与排版。它会向指定的 Chat Completions 地址发送该盘四柱、性别、年龄、查询时间及岁运等信息。仅在允许向该服务传送这些资料时使用。远程服务需 HTTPS，并预先设置环境变量 BAZI_API_KEY。命令不记录密钥，遇到已通过的篇目会跳过。
 
 ~~~powershell
-python -m scripts.yuxu generate "命主档案/示例一" --endpoint "http://127.0.0.1:8000/v1/chat/completions" --model "实际模型名" --pdf
+python -m scripts.report generate "命主档案/示例一" --endpoint "http://127.0.0.1:8000/v1/chat/completions" --model "实际模型名" --pdf
 ~~~
 
 服务须支持 JSON 对象输出，并允许容纳完整请求和单篇约七千字的上下文。--repairs 取 0 至 3，默认首稿有硬错误时允许一次改稿。服务异常后可重跑同一命令继续。默认不访问任何远程服务。
@@ -50,17 +50,17 @@ python -m scripts.yuxu generate "命主档案/示例一" --endpoint "http://127.
 
 成品在工作目录下的“成品”文件夹。每篇各有 HTML 和 Markdown，多篇另出合订本。--pdf 使用本机 Edge 或 Chrome 打印，可用 --browser 指定路径。网页样式和图形全部内嵌，发送单个 HTML 即可离线阅读。audit.json 记录篇幅、栏目、称谓与需复核的项目。调整提示词、命盘或结构后另建批次，避免把上次的稿件排到新盘。
 
-[提示词](prompts/yuxu/system.md) · [推理依据与局限](references/yuxu.md) · [栏目与篇幅](scripts/yuxu/layout.py) · [校验逻辑](scripts/yuxu/edition.py)
+[提示词](prompts/report/system.md) · [推理依据与局限](references/report.md) · [栏目与篇幅](scripts/report/layout.py) · [校验逻辑](scripts/report/edition.py)
 
 手机长图用 --images，每篇单独生成一张 780 像素宽的 PNG。长图需要 Playwright 和对应的 Chromium，已安装时可直接运行第三行。
 
 ~~~powershell
 python -m pip install playwright
 python -m playwright install chromium
-python -m scripts.yuxu render "命主档案/示例一" --images
+python -m scripts.report render "命主档案/示例一" --images
 ~~~
 
-可选安装 PyMuPDF 后再导出 PDF，程序会按实际印出的位置添加篇章和十步大运书签。运行 python scripts/pack_yuxu.py 可生成独立包 output/bazi-analysis-yuxu.skill。包内仅含新入口、提示词、新引擎、版式、说明、许可和实际用到的公式及打印函数，不包含用户资料与报告。打包不会更改已安装的全局版本。
+可选安装 PyMuPDF 后再导出 PDF，程序会按实际印出的位置添加篇章和十步大运书签。运行 python scripts/pack_skill.py 可生成独立包 output/bazi-analysis.skill。包内仅含新入口、提示词、新引擎、版式、说明、许可和实际用到的公式及打印函数，不包含用户资料与报告。打包不会更改已安装的全局版本。
 
 ~~~powershell
 python -m unittest discover -s tests

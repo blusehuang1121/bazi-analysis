@@ -13,7 +13,7 @@ from . import TITLES, core
 from .layout import fields, outline
 
 ROOT = Path(__file__).resolve().parents[2]
-PROMPTS = ROOT / 'prompts' / 'yuxu'
+PROMPTS = ROOT / 'prompts' / 'report'
 FORMAT = 1
 GANS, ZHIS = ''.join(core.GAN10), ''.join(core.ZHI12)
 GODS = '|'.join(core.SS_GROUP)

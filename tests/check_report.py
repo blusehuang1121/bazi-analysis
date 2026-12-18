@@ -8,7 +8,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.yuxu import TITLES, core, edition, facts, layout  # noqa: E402
+from scripts.report import TITLES, core, edition, facts, layout  # noqa: E402
 
 
 def run():

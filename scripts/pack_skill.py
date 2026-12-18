@@ -8,9 +8,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 BASE = Path(__file__).resolve().parents[1]
 SOURCES = ['__init__', '__main__', 'edition', 'facts', 'icons', 'layout', 'publish']
 PROMPTS = ['system', 'overall', 'dayun', 'career', 'study', 'marriage', 'wealth']
-FILES = ['LICENSE', 'requirements.txt', 'SKILL.md', 'templates/yuxu.css', 'references/yuxu.md']
+FILES = ['LICENSE', 'requirements.txt', 'SKILL.md', 'templates/report.css', 'references/report.md']
 FILES += ['scripts/bazi_core.py', 'scripts/render_pdf.py']
-FILES += [f'scripts/yuxu/{name}.py' for name in SOURCES] + [f'prompts/yuxu/{name}.md' for name in PROMPTS]
+FILES += [f'scripts/report/{name}.py' for name in SOURCES] + [f'prompts/report/{name}.md' for name in PROMPTS]
 
 
 def pack(target):
@@ -25,4 +25,4 @@ def pack(target):
 
 
 if __name__ == '__main__':
-    print(pack(BASE / 'output/bazi-analysis-yuxu.skill'))
+    print(pack(BASE / 'output/bazi-analysis.skill'))

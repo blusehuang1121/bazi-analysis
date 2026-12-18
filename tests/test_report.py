@@ -16,9 +16,9 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from scripts.pack_yuxu import pack
-from scripts.yuxu import core, edition, facts, layout, publish, TITLES
-from scripts.yuxu import __main__ as cli
+from scripts.pack_skill import pack
+from scripts.report import core, edition, facts, layout, publish, TITLES
+from scripts.report import __main__ as cli
 
 
 AT = core.parse_as_of('2026-12-17')
@@ -194,9 +194,9 @@ class EditionTests(unittest.TestCase):
         scripts.mkdir()
         for mod in ('bazi_core.py', 'render_pdf.py'):
             shutil.copy(source / mod, scripts)
-        shutil.copytree(source / 'yuxu', scripts / 'yuxu', ignore=shutil.ignore_patterns('__pycache__'))
-        shutil.copytree(edition.PROMPTS, self.root / 'prompts/yuxu')
-        result = subprocess.run([sys.executable, '-m', 'scripts.yuxu', 'prepare',
+        shutil.copytree(source / 'report', scripts / 'report', ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copytree(edition.PROMPTS, self.root / 'prompts/report')
+        result = subprocess.run([sys.executable, '-m', 'scripts.report', 'prepare',
                                  '-d', '1995-04-16 15:25', '-g', '女', '--as-of', '2026-12-17',
                                  '-o', 'batch'], cwd=self.root, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -263,7 +263,7 @@ class EditionTests(unittest.TestCase):
             for name in z.namelist():
                 self.assertNotRegex(name, r'命主档案|/tests/|/replies/|/reports/|/bazi_(profile|wealth)')
             z.extractall(self.root)
-        result = subprocess.run([sys.executable, '-m', 'scripts.yuxu', 'prepare',
+        result = subprocess.run([sys.executable, '-m', 'scripts.report', 'prepare',
                                  '-d', '1995-04-16 15:25', '-g', '女', '--as-of', '2026-12-17',
                                  '-o', 'trial'], cwd=self.root / 'bazi-analysis', capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)

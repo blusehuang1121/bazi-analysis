@@ -14,7 +14,7 @@ from .edition import ROOT, Invalid, replace_file
 from .icons import icon
 from .layout import age_title, outline
 
-CSS = ROOT / 'templates' / 'yuxu.css'
+CSS = ROOT / 'templates' / 'report.css'
 LISTS = {'good', 'warn', 'tips', 'exam'}
 SUBJECT = '命主'
 

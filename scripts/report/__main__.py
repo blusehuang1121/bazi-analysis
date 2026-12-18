@@ -1,4 +1,4 @@
-"""python -m scripts.yuxu prepare | generate | check | render"""
+"""python -m scripts.report prepare | generate | check | render"""
 
 from __future__ import annotations
 
@@ -73,7 +73,7 @@ def generate(folder, m, f, args):
 
 
 def parser():
-    p = argparse.ArgumentParser(description='由四柱事实、六篇独立提示词生成玉虚宫式中文报告')
+    p = argparse.ArgumentParser(description='根据四柱和各篇提示词生成八字分析报告')
     sub = p.add_subparsers(dest='command', required=True)
     a = sub.add_parser('prepare', help='离线排盘，输出各篇写作请求')
     a.add_argument('-d', '--date', required=True, help='出生北京时间，YYYY-MM-DD HH:MM')
@@ -91,7 +91,7 @@ def parser():
         if key == 'generate':
             b.add_argument('--endpoint', required=True, help='完整的 Chat Completions URL')
             b.add_argument('--model', required=True)
-            b.add_argument('--key-env', default='YUXU_API_KEY', help='密钥环境变量名')
+            b.add_argument('--key-env', default='BAZI_API_KEY', help='密钥环境变量名')
             b.add_argument('--repairs', type=int, choices=range(4), default=1, help='失败时允许的改稿次数')
         if key != 'check':
             b.add_argument('--pdf', action='store_true', help='同时导出 PDF')

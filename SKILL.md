@@ -1,9 +1,9 @@
 ---
 name: bazi-analysis
-description: 依据出生时间、性别和地点排八字，按玉虚宫六篇成稿的章法写整体、大运、事业、学业、姻缘、财运报告，可选单篇、离线网页、Markdown 和 PDF。用户想看八字、问财运与事业、看大运、生成命盘或索要玉虚宫式分析时使用。
+description: 根据出生时间、性别和地点排八字，撰写整体、大运、事业、学业、姻缘、财运六篇分析报告。支持单篇和合订本，可导出离线网页、Markdown、PDF 和手机长图。适用于八字排盘、专题解读和完整报告。
 ---
 
-# 玉虚宫式八字报告
+# 八字分析报告
 
 用本目录内的程序排盘，用本次对话的模型写正文。默认离线生成写作请求与成品，不向其他模型服务发送命盘。用户点名专题时只做所选篇目，完整报告做六篇。如只问一个具体问题，读取对应的事实与专题规则后直接回答，不强加整篇。
 
@@ -16,7 +16,7 @@ description: 依据出生时间、性别和地点排八字，按玉虚宫六篇�
 从本文件所在目录运行。以下大括号替换为当次资料。输出选一个新的私有工作目录，便于保留前稿。可选参数只在需要时传入。
 
 ~~~powershell
-python -m scripts.yuxu prepare -d "{公历日期和时分}" -g "{男或女}" -l "{城市}" --as-of "{查询时间}" --only "{全部或逗号分隔的专题}" -o "{工作目录}"
+python -m scripts.report prepare -d "{公历日期和时分}" -g "{男或女}" -l "{城市}" --as-of "{查询时间}" --only "{全部或逗号分隔的专题}" -o "{工作目录}"
 ~~~
 
 年月柱按标准北京时间与节气，日时柱按排盘时间。年月日时干支、十神、藏干、空亡、每柱神煞、岁运、交运切分见工作目录下 facts.json。核对输入后再写。时间或性别改变须另排，不能沿用别人的正文。没有出生资料只有四柱时，先区分能直接解读的原局与需要出生资料才可核定的岁运，不虚构交运时刻。
@@ -29,14 +29,14 @@ python -m scripts.yuxu prepare -d "{公历日期和时分}" -g "{男或女}" -l 
 - 资料有未成年读者时，用年龄合适的亲友相处、学习与零用钱场景。遇婚育、健康及金钱问题，只谈取象与日常经验，不替读者认定现实经历、作出诊断或承诺回报。
 
 ~~~powershell
-python -m scripts.yuxu check "{工作目录}"
-python -m scripts.yuxu render "{工作目录}" --pdf
+python -m scripts.report check "{工作目录}"
+python -m scripts.report render "{工作目录}" --pdf
 ~~~
 
 核对 audit.json，按提示修订正文，再查一次。网页和 Markdown 无需浏览器，省去 --pdf 即可。需要手机长图时加 --images，使用本机 Playwright 的 Chromium 截取每一篇。打印后复查标题、卡片、页尾和正文完整性。交付成品目录中实际生成的文件，优先给合订页与所问专题。正文不附编写过程、核验清单、资料来源或相似度评价。
 
 ## 文件索引
 
-- prompts/yuxu/system.md 规定共用断法、语气及交稿约定。overall、dayun、career、study、marriage、wealth 六篇各有同名提示词。
-- scripts/yuxu/facts.py 生成事实与判断候选，layout.py 决定章名、题序、字数与卡片，edition.py 组装请求和核稿，publish.py 负责排版。
-- references/yuxu.md 只用于解释样本依据、公式与尚未验证的选择。生成报告无需读取其他文档。
+- prompts/report/system.md 规定共用断法、语气及交稿约定。overall、dayun、career、study、marriage、wealth 六篇各有同名提示词。
+- scripts/report/facts.py 生成事实与判断候选，layout.py 决定章名、题序、字数与卡片，edition.py 组装请求和核稿，publish.py 负责排版。
+- references/report.md 只用于解释样本依据、公式与尚未验证的选择。生成报告无需读取其他文档。

@@ -1,6 +1,6 @@
 # 排盘
 lunar_python==1.4.8
 
-# 可选。给玉虚宫式 PDF 加上可跳转的篇章和大运书签。
+# 可选。为 PDF 添加可跳转的篇章和大运书签。
 # PyMuPDF==1.27.2.3
 # 长图可选安装 playwright，再运行 python -m playwright install chromium。
