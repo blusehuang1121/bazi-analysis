@@ -50,7 +50,7 @@ python -m scripts.report generate "命主档案/示例一" --endpoint "http://12
 
 成品在工作目录下的“成品”文件夹。每篇各有 HTML 和 Markdown，多篇另出合订本。--pdf 使用本机 Edge 或 Chrome 打印，可用 --browser 指定路径。网页样式和图形全部内嵌，发送单个 HTML 即可离线阅读。audit.json 记录篇幅、栏目、称谓与需复核的项目。调整提示词、命盘或结构后另建批次，避免把上次的稿件排到新盘。
 
-[提示词](prompts/report/system.md) · [推理依据与局限](references/report.md) · [栏目与篇幅](scripts/report/layout.py) · [校验逻辑](scripts/report/edition.py)
+[提示词](prompts/report/system.md) · [推理依据与局限](references/report.md) · [栏目与篇幅](scripts/report/layout.py) · [篇章校验](scripts/report/edition.py) · [正文事实校验](scripts/report/claims.py)
 
 手机长图用 --images，每篇单独生成一张 780 像素宽的 PNG。长图需要 Playwright 和对应的 Chromium，已安装时可直接运行第三行。
 

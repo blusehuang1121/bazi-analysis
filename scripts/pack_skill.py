@@ -6,7 +6,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 BASE = Path(__file__).resolve().parents[1]
-SOURCES = ['__init__', '__main__', 'edition', 'facts', 'icons', 'layout', 'publish']
+SOURCES = ['__init__', '__main__', 'claims', 'edition', 'facts', 'icons', 'layout', 'publish']
 PROMPTS = ['system', 'overall', 'dayun', 'career', 'study', 'marriage', 'wealth']
 FILES = ['LICENSE', 'requirements.txt', 'SKILL.md', 'templates/report.css', 'references/report.md']
 FILES += ['scripts/bazi_core.py', 'scripts/render_pdf.py']

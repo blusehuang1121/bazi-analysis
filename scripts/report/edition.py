@@ -9,16 +9,12 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import sleep
 
-from . import TITLES, core
+from . import TITLES, claims, core, facts
 from .layout import fields, outline
 
 ROOT = Path(__file__).resolve().parents[2]
 PROMPTS = ROOT / 'prompts' / 'report'
 FORMAT = 1
-GANS, ZHIS = ''.join(core.GAN10), ''.join(core.ZHI12)
-GODS = '|'.join(core.SS_GROUP)
-GOD_RE = re.compile(rf'([{GANS}])([{core.WX_ORDER}])?(?:为|是|属|乃|的)?({GODS})')
-YEAR_RE = re.compile(rf'(?<!\d)(\d{{4}})年?[（(]?([{GANS}][{ZHIS}])')
 MODULE_NAMES = {t.removesuffix('分析报告'): k for k, t in TITLES.items()}
 MODULE_NAMES.update({'婚姻': 'marriage', **{k: k for k in TITLES}})
 
@@ -131,97 +127,101 @@ def open_book(folder):
     return m, f
 
 
-def _check_facts(key, f, body, errors):
-    text = re.sub(r'[【】 \t]', '', body)
-    day = f['日主'][0]
-    by_gan = core.SST_TABLE[day]
-    pairs = set(GOD_RE.findall(text))
-    for god, gan, wx in re.findall(rf'({GODS})(?:为|是)?([{GANS}])([{core.WX_ORDER}])', text):
-        pairs.add((gan, wx, god))
-    for gan, wx, god in sorted(pairs):
-        if by_gan[gan] != god or (wx and wx != core.WX_MAP[gan]):
-            errors.append(f'十神不符，{gan}{wx}{god} 应核为 {gan}{core.WX_MAP[gan]}{by_gan[gan]}')
-    for gan in set(re.findall(rf'日主(?:为|是)?([{GANS}])(?:[木火土金水]|日元)', text)):
-        if gan != day:
-            errors.append(f'日主应为{f["日主"]}')
-    for god, star in f['十神分布'].items():
-        name = rf'(?:{star["干"]}{god}|{god}(?:{star["干"]})?)'
-        if not star['透'] and re.search(rf'原局(?:中)?{name}(?:透干|透出|明透)', text):
-            errors.append(f'原局{god}没有透干')
-    for pos, info in f['四柱'].items():
-        for gz in set(re.findall(rf'{pos}(?:为|是)?([{GANS}][{ZHIS}])', text)):
-            if gz != info['干支'] and gz in core.JIAZI:
-                errors.append(f'{pos}应为{info["干支"]}')
-    for z, gan in re.findall(rf'([{ZHIS}])中(?:本气为|藏有|藏|所藏)([{GANS}])', text):
-        if gan not in core.ZHI_CANGGAN[z]:
-            errors.append(f'{z}中不藏{gan}')
-    for z, god in re.findall(rf'([{ZHIS}])(?:[木火土金水])?本气(?:为|是)?({GODS})', text):
-        if god != by_gan[core.ZHI_CANGGAN[z][0]]:
-            errors.append(f'{z}本气十神应为{by_gan[core.ZHI_CANGGAN[z][0]]}')
-    for year, gz in set(YEAR_RE.findall(text)):
-        if core.year_ganzhi(int(year)) != gz:
-            errors.append(f'{year}年干支应为{core.year_ganzhi(int(year))}')
-    for g in set(re.findall(rf'(?:当前(?:正)?行|当前(?:的)?大运(?:是|为)?)([{GANS}][{ZHIS}])', text)):
-        if not any(d['位置'] == '当前' and d['干支'] == g for d in f['十步大运']):
-            errors.append(f'{g}并非查询时的当前大运')
-    balance = f['扶抑调候候选']
-    if balance['扶抑'] in ('身强', '身弱'):
-        other = '身弱' if balance['扶抑'] == '身强' else '身强'
-        if re.search(rf'(?:本造|本局|此造|此命|日主|您)(?:为|属|属于|是)?{other}', text):
-            errors.append('强弱判断与全篇共用判断矛盾')
+def _check_facts(key, f, body, errors, notes=None):
+    text = claims.normalize(body)
+    claims.check_identities(text, f['日主'][0], errors)
+    claims.check_pillars(text, f, errors)
+    claims.check_storage(text, f, errors)
+    claims.check_timing(text, f, errors)
+    claims.check_wealth(text, f, errors)
+    if notes is not None:
+        notes.extend(claims.preference_notes(text, f))
     if key == 'marriage':
-        if ('男命' if f['性别'] == '女' else '女命') in text:
-            errors.append('姻缘篇性别与本盘不符')
-        for z in set(re.findall(rf'夫妻宫(?:为|在|是)(?:日支)?([{ZHIS}])', text)):
-            if z != f['姻缘']['夫妻宫']:
-                errors.append(f'夫妻宫应为{f["姻缘"]["夫妻宫"]}')
-    if key in ('overall', 'wealth'):
-        finance = f['财星与财库']
-        for claimed in re.findall(r'财星(?:五行)?(?:属|为|是)([木火土金水])', text):
-            if claimed != finance['财星五行']:
-                errors.append('财星五行应为' + finance['财星五行'])
-        for claimed in re.findall(rf'财库(?:为|是|在)([{ZHIS}])', text):
-            if claimed != finance['财库']:
-                errors.append('财库应为' + finance['财库'])
-        if not finance['原局有财库'] and re.search('日(?:主|支)?(?:自)?坐财库|原局自带财库', text):
-            errors.append('原局没有财库')
+        claims.check_marriage(text, f, errors)
     if key == 'dayun' and re.search(r'[您你]', text):
         errors.append('大运篇改用直述，不用第二人称')
-    if re.search(r'稳赚|包赚|必定破产|必然离婚|保证收益|必患|必死|百分之百|【[稳分待]】|待填写|占位符|提示词', body):
+    if re.search(r'【[稳分待]】|待填写|占位符|提示词', body) or claims.promises(text):
         errors.append('含绝对断言、占位符或非正文标记')
 
 
-def _audit_field(key, f, b, items, errors):
-    value = '\n'.join(items).replace('【', '').replace('】', '')
+_DASH = r'(?:至|到|—+|–|-|~|～)'
+_AGES = re.compile(rf'(?<!\d)(\d{{1,3}})岁?{_DASH}(\d{{1,3}})岁')
+_YEARS = re.compile(rf'(?<!\d)(\d{{4}})(?:年?{claims.GZ})?年?{_DASH}(\d{{4}})(?!\d)')
+_ANIMAL = re.compile(rf'([{claims.ZHIS}])([{facts.ANIMALS}])')
+
+
+def _risk_years(f, value, errors):
+    expected = {row['年'] for row in f['流年及财运候选'] if row['避险依据']}
+    mentioned = {int(n) for n in re.findall(r'(?<!\d)(\d{4})(?!\d)', value)}
+    for year in sorted(mentioned - expected):
+        errors.append(f'{year}年未见对应避险依据，核对关键避险时机')
+    for lo, hi in _YEARS.findall(value):
+        start, end = int(lo), int(hi)
+        if end - start not in range(10):
+            errors.append(f'避险区间 {lo} 至 {hi} 顺序或跨度不符')
+            continue
+        span = set(range(start, end + 1))
+        if span - expected:
+            missing = '、'.join(map(str, sorted(span - expected)))
+            errors.append(f'避险区间 {lo} 至 {hi} 中的 {missing} 年没有对应依据')
+        mentioned.update(span)
+    return sorted(expected - mentioned)
+
+
+def _check_choices(f, name, value, errors):
+    expected = f['扶抑调候候选']
+    parts = {}
+    if name == 'favor':
+        # 事业篇可在同一行列喜忌，财运篇则分两栏。
+        favor, separator, avoid = value.partition('忌')
+        parts['喜用'] = favor
+        if separator:
+            parts['忌'] = avoid
+    else:
+        parts['忌'] = value
+    for kind, part in parts.items():
+        if set(re.findall('[木火土金水]', part)) != set(expected[kind]):
+            errors.append(f'{name} 与共用喜忌不符，{kind}应为' + '、'.join(expected[kind]))
+
+
+def _audit_field(key, f, b, items, errors, notes=None):
+    value = claims.normalize('\n'.join(items))
     if b.key in ('favor', 'avoid_line'):
-        want = f['扶抑调候候选']['喜用' if b.key == 'favor' else '忌']
-        first = re.split('[忌。]', value)[0]
-        if set(re.findall('[木火土金水]', first)) != set(want):
-            errors.append(f'{b.key} 与共用喜忌不符')
-    if b.key.startswith(('cycle', 'time')):
-        gz = re.search(rf'，([{GANS}][{ZHIS}])', b.title)[1]
-        if gz not in value:
+        _check_choices(f, b.key, value, errors)
+    period = re.fullmatch(r'(cycle|time|gain|care)(\d+)', b.key)
+    if period:
+        rows = f['十步大运']
+        if period[1] != 'cycle':
+            rows = [r for r in rows if r['位置'] != '已过']
+        row = rows[int(period[2]) - 1]
+        gz = row['干支']
+        if period[1] in ('cycle', 'time') and gz not in value:
             errors.append(f'{b.key} 须点明本运{gz}')
-        if re.search('(?:正财[、与]?偏财|偏财[、与]?正财|正偏财)(?:双透|齐透)', value) and not f['财星与财库']['财透']:
-            errors.append(f'{b.key} 核对运干与运支藏财，不可合称双透')
-        row = next(d for d in f['十步大运'] if d['干支'] == gz)
-        for lo, hi in re.findall(r'(\d{1,3})岁?(?:至|到|—|-)(\d{1,3})岁', value):
-            if [int(lo), int(hi)] != row['虚岁']:
+        issues = []
+        claims.check_cycle(value, f, row, issues)
+        errors.extend(f'{b.key} {issue}' for issue in issues)
+        start, end = row['虚岁']
+        for match in _AGES.finditer(value):
+            lo, hi = map(int, match.groups())
+            # 整运年龄必须准确，运内还可单独提一段较短的时期。
+            full = (re.match(rf'(?:行|走|为|是){gz}大?运', value[match.end():]) or
+                    re.search(rf'{gz}大?运[，,]?(?:年龄|虚岁|为期|自|从)$', value[:match.start()]))
+            if not start <= lo <= hi <= end or (full and [lo, hi] != row['虚岁']):
                 errors.append(f'{b.key} 虚岁应与栏目所示的{gz}大运一致')
     if key == 'marriage' and b.key == 'animals':
         m = f['姻缘']
-        missing = [z for z in [m['六合'], *m['三合另两支']] if z[1] not in value]
+        names = value.replace('驿马', '')
+        missing = [z for z in [m['六合'], *m['三合另两支']] if z[1] not in names]
         if missing:
             errors.append('生肖匹配缺少' + '、'.join(missing))
+        for z, animal in _ANIMAL.findall(names):
+            expected = facts.ANIMALS[core.ZHI12.index(z)]
+            if animal != expected:
+                errors.append(f'{z}对应生肖{expected}')
     if key == 'wealth' and b.key == 'dates':
-        rows = f['流年及财运候选']
-        by_year = {r['年'] for r in rows if r['避险依据']}
-        for num in re.findall(r'(?<!\d)(\d{4})(?!\d)', value):
-            if int(num) not in by_year:
-                errors.append(f'{num}年未见对应避险依据，核对关键避险时机')
-        for lo, hi in re.findall(r'(\d{4})年?(?:至|到|—|-)(\d{4})', value):
-            if int(hi) - int(lo) not in range(10) or not set(range(int(lo), int(hi) + 1)) <= by_year:
-                errors.append(f'避险区间 {lo} 至 {hi} 含无对应依据的年份')
+        missing = _risk_years(f, value, errors)
+        if missing and notes is not None:
+            notes.append('可复核未写入避险段的年份 ' + '、'.join(map(str, missing)))
     if b.style == 'tags' and (len(set(items)) < len(items) or any(len(t) > 24 for t in items)):
         errors.append(f'{b.key} 只列不同的行业短语')
 
@@ -243,7 +243,7 @@ def check(key, f, token, obj):
                 not isinstance(t, str) or not t.strip() for t in items):
             errors.append(f'{b.key} 应有 {b.count} 项非空文字')
             continue
-        for t in items:
+        for index, t in enumerate(items, 1):
             if (re.search(r'[\x00-\x1f]|^\s*(?:[-•#*>]|\d+[.、])|</?\w|\x60{3}|\*\*|[，。]{2}', t)
                     or re.search('[【】]', re.sub('【[^【】]+】', '', t)) or t != t.strip()):
                 errors.append(f'{b.key} 含多余排版、未闭合括号或首尾空白')
@@ -255,10 +255,14 @@ def check(key, f, token, obj):
                     errors.append(f'{b.key} 篇幅异常，{len(t)}字，目标约{b.size}字')
                 elif not b.size * .72 <= len(t) <= b.size * 1.35:
                     notes.append(f'{b.key} 为{len(t)}字，约定{b.size}字')
+            issues, reminders = [], []
+            _check_facts(key, f, t, issues, reminders)
+            where = b.key if b.count == 1 else f'{b.key} 第{index}项'
+            errors.extend(f'{where} {issue}' for issue in issues)
+            notes.extend(f'{where} {reminder}' for reminder in reminders)
             all_text.append(t)
-        _audit_field(key, f, b, items, errors)
+        _audit_field(key, f, b, items, errors, notes)
     text = '\n'.join(all_text)
-    _check_facts(key, f, text, errors)
     if errors:
         raise Invalid(TITLES[key] + '，' + '。'.join(dict.fromkeys(errors)))
     actual = sum(map(len, all_text))
@@ -270,13 +274,6 @@ def check(key, f, token, obj):
               'study': (1, 3), 'marriage': (1, 3), 'wealth': (.04, .35)}[key]
     if not lo <= density <= hi:
         notes.append('术语括注疏密偏离原件')
-    if key == 'wealth':
-        expected = {str(row['年']) for row in f['流年及财运候选'] if row['避险依据']}
-        mentioned = set(re.findall(r'\d{4}', obj['dates']))
-        for start, end in re.findall(r'(\d{4})年?(?:至|到|—|-)(\d{4})', obj['dates']):
-            mentioned.update(str(n) for n in range(int(start), int(end) + 1))
-        if expected - mentioned:
-            notes.append('可复核未写入避险段的年份 ' + '、'.join(sorted(expected - mentioned)))
     return {'章': len(outline(key, f)), '栏目': len(blocks), '段及条目': len(all_text),
             '正文字符': actual, '您': text.count('您'), '【': text.count('【'), '复核提示': notes}
 

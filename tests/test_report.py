@@ -324,6 +324,26 @@ class EditionTests(unittest.TestCase):
         with self.assertRaisesRegex(edition.Invalid, '点明'):
             edition.check('dayun', self.f, obj['_chart'], obj)
 
+    def test_ten_god_reference_and_error_location_in_complete_drafts(self):
+        for topic, slot in [('overall', 'base'), ('dayun', 'cycle1'), ('career', 'self'),
+                            ('study', 'self'), ('marriage', 'self'), ('wealth', 'source')]:
+            with self.subTest(topic=topic):
+                draft = fixture(topic, self.f)
+                draft[slot] = '乙木偏印为丁火所喜。' + draft[slot]
+                edition.check(topic, self.f, draft['_chart'], draft)
+                draft[slot] = draft[slot].replace('乙木偏印', '乙木正印')
+                with self.assertRaisesRegex(edition.Invalid, slot + ' 十神不符.*乙木偏印') as exc:
+                    edition.check(topic, self.f, draft['_chart'], draft)
+                self.assertNotIn('丁火比肩', str(exc.exception))
+        draft = fixture('wealth', self.f)
+        draft['time1'][1] += '乙木偏印为丁火所喜，丁火是偏印。'
+        with self.assertRaisesRegex(edition.Invalid, 'time1 第2项 十神不符.*丁火比肩'):
+            edition.check('wealth', self.f, draft['_chart'], draft)
+        draft = fixture('wealth', self.f)
+        draft['time1'][1] += '乙木偏印为丁火所忌。'
+        audit = edition.check('wealth', self.f, draft['_chart'], draft)
+        self.assertTrue(any('time1 第2项' in n and '取喜用木、火' in n for n in audit['复核提示']))
+
     def test_end_to_end_anonymous_headers_and_escape(self):
         m = edition.prepare(self.root, self.f, list(TITLES))
         for key in TITLES:
